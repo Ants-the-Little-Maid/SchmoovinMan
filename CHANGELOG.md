@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.1 (2026-12-23)
+
+- Small changes behind the scenes. Normal runs play the same as in 0.13.0.
+
 ## 0.13.0 (2026-11-18)
 
 - Thousand Needles: the crosswind now carries you a whole lane over whenever you're in the air: on a jump, off a ramp, and on the drop after a Wind Rider. It blows you the way the streaks and the gauge show, slowly at first, so you're still over what you jumped, and you land in the next lane. At the road's edge it has nowhere to take you. Lane changes still work in the air, so you can steer against it. Hazards there are only ever laid so that there's a way through with the wind as it is, and nothing to jump, and no ramp, arrives just after the wind turns. Coins over a pit follow the way you'll be blown.
