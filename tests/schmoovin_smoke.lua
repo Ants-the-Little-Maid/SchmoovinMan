@@ -921,6 +921,14 @@ do
 	C:StartRun()
 	Frames(0.1)
 	assert(C.world.mode == nil and R.runner.list == ns.Assets.runner, "an orc run without the name or the command")
+	assert(not ns.OrcRun.Unlocked(ns.OrcRunSaved()), "orc runs unlocked without having one")
+	C:QuitRun()
+	assert(not C.screens.orcButton:IsShown(), "orc-run switch on the start screen before they're unlocked")
+	C:OpenOptions()
+	for _, row in ipairs(C.options.gameRows) do
+		assert(row.label ~= "Orc runs" or not row.button:IsShown(), "orc-run row in Options before they're unlocked")
+	end
+	C.options:Hide()
 
 	-- /schmoove orc: every run is an orc run.
 	SlashCmdList.SCHMOOVINMAN("orc")
@@ -1056,6 +1064,65 @@ do
 
 	SlashCmdList.SCHMOOVINMAN("orc")
 	assert(not ns.OrcRun.forced, "/schmoove orc didn't turn forcing off")
+
+	-- A forced orc run leaves nothing behind: orc runs aren't unlocked.
+	assert(not ns.OrcRun.Unlocked(ns.OrcRunSaved()), "a forced orc run unlocked them")
+
+	-- A rolled one, for a name on the list, unlocks them once, on at 1 in 5: a
+	-- switch on the start screen and how often in Options.
+	local realRandom, realPrint = math.random, ns.Print
+	local unlockMessages = 0
+	ns.Print = function(message)
+		if tostring(message):find("unlocked", 1, true) then
+			unlockMessages = unlockMessages + 1
+		end
+		realPrint(message)
+	end
+	math.random = function(...) if select("#", ...) == 0 then return 0 end return realRandom(...) end
+	C.orcRole = "target"
+	C:StartRun()
+	C.world.safeLeft = 1e9
+	Frames(0.1)
+	assert(C.world.mode == "orc", "a target's roll under 1 in 5 wasn't an orc run")
+	local saved = ns.OrcRunSaved()
+	assert(ns.OrcRun.IsOn(saved) and ns.OrcRun.Every(saved) == 5 and ns.db.orcRuns["Moohammed"] == saved, "the rolled orc run didn't unlock them")
+	-- Another orc run keeps what the player chose.
+	saved.every = 12
+	C:StartRun()
+	Frames(0.1)
+	assert(C.world.mode == "orc" and ns.OrcRun.Every(saved) == 12 and unlockMessages == 1, "a second orc run reset the setting or said unlocked again")
+	saved.every = 5
+	math.random, ns.Print = realRandom, realPrint
+	C.orcRole = nil
+	C:QuitRun()
+	local orcButton = C.screens.orcButton
+	rawset(orcButton.text, "SetText", function(self, text) rawset(self, "value", text) end)
+	C:RefreshStart()
+	assert(orcButton:IsShown() and orcButton.text.value == "Orc runs: On (1 in 5)", "no orc-run switch on the start screen: " .. tostring(orcButton.text.value))
+	orcButton.scripts.OnClick(orcButton)
+	assert(not ns.OrcRun.IsOn(saved) and orcButton.text.value == "Orc runs: Off", "the switch didn't turn orc runs off: " .. tostring(orcButton.text.value))
+	C:OpenOptions()
+	local orcRow
+	for _, row in ipairs(C.options.gameRows) do
+		if row.label == "Orc runs" then
+			orcRow = row
+		end
+	end
+	rawset(orcRow.button.text, "SetText", function(self, text) rawset(self, "value", text) end)
+	C.options:Refresh()
+	assert(orcRow.button:IsShown() and orcRow.button.text.value == "1 run in 5 (off)", "no orc-run row in Options: " .. tostring(orcRow.button.text.value))
+	orcRow.button.scripts.OnClick(orcRow.button, "LeftButton")
+	assert(ns.OrcRun.Every(saved) == 6 and orcRow.button.text.value == "1 run in 6 (off)", "click didn't make them less often")
+	orcRow.button.scripts.OnClick(orcRow.button, "RightButton")
+	orcRow.button.scripts.OnClick(orcRow.button, "RightButton")
+	assert(ns.OrcRun.Every(saved) == 4, "right-click didn't make them more often")
+	C.options:Hide()
+	orcButton.scripts.OnClick(orcButton)
+	assert(orcButton.text.value == "Orc runs: On (1 in 4)", "the switch didn't turn them back on: " .. tostring(orcButton.text.value))
+	-- Off again, so the runs below are as usual.
+	orcButton.scripts.OnClick(orcButton)
+	rawset(orcButton.text, "SetText", nil)
+	rawset(orcRow.button.text, "SetText", nil)
 
 	-- The next run is back to normal: the Tauren runner, chase camera and road.
 	rawset(C.hud.bannerLabel, "SetText", nil)

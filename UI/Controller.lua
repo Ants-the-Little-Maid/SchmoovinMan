@@ -231,8 +231,18 @@ function Controller:StartRun()
 	end
 	-- A run never goes on under Options, where the keys don't reach it.
 	self.options:Hide()
-	-- Now and then, for the right names (or when forced), an orc run.
-	local mode = ns.OrcRun.Roll(self:OrcRole(), ns.OrcRun.forced, math.random())
+	-- Now and then, for the right names (or when forced), an orc run. The
+	-- first one rolled unlocks them: a switch on the start screen and how
+	-- often in Options. A forced one (/schmoove orc) doesn't, so trying it
+	-- out leaves nothing behind after a reload.
+	local mode = ns.OrcRun.Roll(self:OrcRole(), ns.OrcRun.forced, math.random(), ns.OrcRunSaved())
+	if mode == "orc" and not ns.OrcRun.forced then
+		local saved = ns.OrcRunSaved(true)
+		if saved and not saved.unlocked then
+			saved.unlocked, saved.on, saved.every = true, true, ns.OrcRun.EVERY.default
+			ns.Print("Orc runs unlocked! Switch them on or off on the start screen, and set how often in Options.")
+		end
+	end
 	self.world = ns.World.New(math.floor(GetTime() * 1000) % 2147483646 + 1, RunTuning(), { mode = mode })
 	self:PrepareScene(self.world.zoneKey, mode)
 	self.screens:HideAll()

@@ -941,25 +941,42 @@ do
 	check("no name has no role", OrcRun.RoleFor(nil, nil) == nil)
 	OrcRun.targets = targets
 end
--- Odds: about 1 in 25 for the target, every run when forced, never for
--- anyone else.
+-- Odds: about 1 in 5 for the target until they've had one, every run when
+-- forced, never for anyone else. Once unlocked, the character's own 1 in N,
+-- or none when switched off.
 do
 	local rng = ns.Random.New(99)
 	local rolls = 20000
-	local counts = { target = 0, none = 0, forced = 0 }
+	local cases = {
+		target = { "target" },
+		none = { nil },
+		forced = { nil, true },
+		every12 = { nil, false, { unlocked = true, every = 12 } },
+		every2 = { "target", false, { unlocked = true, every = 2 } },
+		off = { "target", false, { unlocked = true, on = false, every = 2 } },
+		-- A record not yet unlocked keeps the role's odds.
+		locked = { "target", false, { every = 2 } },
+	}
+	local counts = {}
 	for _ = 1, rolls do
-		for key, role in pairs({ target = "target", none = false }) do
-			if OrcRun.Roll(role or nil, false, rng:Next()) then
-				counts[key] = counts[key] + 1
+		for key, case in pairs(cases) do
+			if OrcRun.Roll(case[1], case[2], rng:Next(), case[3]) then
+				counts[key] = (counts[key] or 0) + 1
 			end
 		end
-		if OrcRun.Roll(nil, true, rng:Next()) then
-			counts.forced = counts.forced + 1
-		end
 	end
-	check("target gets about 1 run in 25", near(counts.target / rolls, 1 / 25, 0.006), counts.target / rolls)
-	check("nobody else gets one", counts.none == 0, counts.none)
-	check("forced is every run", counts.forced == rolls, counts.forced)
+	local function share(key) return (counts[key] or 0) / rolls end
+	check("target gets about 1 run in 5", near(share("target"), 1 / 5, 0.012), share("target"))
+	check("nobody else gets one", share("none") == 0, share("none"))
+	check("forced is every run", share("forced") == 1, share("forced"))
+	check("unlocked: 1 in 12 as set", near(share("every12"), 1 / 12, 0.008), share("every12"))
+	check("unlocked: 1 in 2 as set", near(share("every2"), 1 / 2, 0.015), share("every2"))
+	check("switched off: none", share("off") == 0, share("off"))
+	check("not unlocked: the role's odds", near(share("locked"), 1 / 5, 0.012), share("locked"))
+	check("1 in N kept from 2 to 20", OrcRun.Every({ every = 1 }) == 2 and OrcRun.Every({ every = 99 }) == 20
+		and OrcRun.Every({ every = 7.6 }) == 7 and OrcRun.Every(nil) == 5 and OrcRun.Every({ every = "x" }) == 5)
+	check("1 in N steps and wraps", OrcRun.StepEvery({ every = 5 }, 1) == 6 and OrcRun.StepEvery({ every = 20 }, 1) == 2
+		and OrcRun.StepEvery({ every = 2 }, -1) == 20)
 end
 
 -- An untouchable orc run: what's on the road, speeds, Tauren movement, dodges.

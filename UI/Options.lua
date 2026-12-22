@@ -152,35 +152,74 @@ function Options:BuildGame(box)
 				controller:SetWindowSize(nextSize.key)
 			end,
 		},
+		-- Only once this character has unlocked orc runs (see
+		-- Data/OrcRun.lua). Click for less often, right-click for more often.
+		{
+			label = "Orc runs",
+			shown = function() return ns.OrcRun.Unlocked(ns.OrcRunSaved()) end,
+			text = function()
+				local saved = ns.OrcRunSaved()
+				return ("1 run in %d%s"):format(ns.OrcRun.Every(saved), ns.OrcRun.IsOn(saved) and "" or " (off)")
+			end,
+			click = function(mouse) ns.StepOrcRunEvery(mouse == "RightButton" and -1 or 1) end,
+			rightClick = true,
+		},
 	}
+	-- Placed by LayoutGame, as a row can be hidden.
 	self.gameRows = {}
 	for index, row in ipairs(rows) do
-		local y = -92 - (index - 1) * 34
 		local label = UI.Text(box, 13, C.text)
-		label:SetPoint("TOPLEFT", 24, y - 4)
 		label:SetText(row.label)
 		local button = SmallButton(box, "", 210, 24)
-		button:SetPoint("TOPLEFT", 170, y)
-		button:SetScript("OnClick", function()
-			row.click()
+		if row.rightClick then
+			button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+		end
+		button:SetScript("OnClick", function(_, mouse)
+			row.click(mouse)
 			ns.PlaySound("click")
 			self:Refresh()
 		end)
-		row.button = button
+		row.labelText, row.button = label, button
 		self.gameRows[index] = row
 	end
 
 	local note = UI.Text(box, 11, C.subText)
-	note:SetPoint("TOPLEFT", 24, -92 - #rows * 34 - 6)
 	note:SetWidth(360)
 	note:SetJustifyH("LEFT")
-	note:SetText("Ducking, zone length and starting speed apply from your next run. Slow starts score x0.75 and fast starts x1.25. The countdown gives you 3 seconds before a paused run goes on. Hazard markers put a mark on the road under each hazard: amber to jump, blue to duck, red to keep clear.")
+	self.gameNote = note
+	self:LayoutGame()
 
 	local line = box:CreateTexture(nil, "ARTWORK")
 	line:SetColorTexture(UI.Hex(C.divider))
 	line:SetWidth(1)
 	line:SetPoint("TOPLEFT", 404, -60)
 	line:SetPoint("BOTTOMLEFT", 404, 64)
+end
+
+local GAME_NOTE = "Ducking, zone length and starting speed apply from your next run. Slow starts score x0.75 and fast starts x1.25. The countdown gives you 3 seconds before a paused run goes on. Hazard markers put a mark on the road under each hazard: amber to jump, blue to duck, red to keep clear."
+local ORC_NOTE = " Orc runs: click for less often, right-click for more often, and switch them on or off on the start screen."
+
+-- Stacks the game rows that are showing, with the note under them.
+function Options:LayoutGame()
+	local shown = 0
+	local orc = false
+	for _, row in ipairs(self.gameRows) do
+		local visible = not row.shown or row.shown()
+		row.labelText:SetShown(visible)
+		row.button:SetShown(visible)
+		if visible then
+			local y = -92 - shown * 34
+			row.labelText:ClearAllPoints()
+			row.labelText:SetPoint("TOPLEFT", 24, y - 4)
+			row.button:ClearAllPoints()
+			row.button:SetPoint("TOPLEFT", 170, y)
+			shown = shown + 1
+			orc = orc or row.rightClick == true
+		end
+	end
+	self.gameNote:ClearAllPoints()
+	self.gameNote:SetPoint("TOPLEFT", 24, -92 - shown * 34 - 6)
+	self.gameNote:SetText(GAME_NOTE .. (orc and ORC_NOTE or ""))
 end
 
 -- Models -----------------------------------------------------------------------
@@ -380,8 +419,11 @@ end
 -- Showing ------------------------------------------------------------------------
 
 function Options:Refresh()
+	self:LayoutGame()
 	for _, row in ipairs(self.gameRows) do
-		SetLabel(row.button, row.text())
+		if row.button:IsShown() then
+			SetLabel(row.button, row.text())
+		end
 	end
 	local zone = ns.Zones[self.zoneIndex]
 	self.zoneName:SetText(zone.name)

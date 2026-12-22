@@ -146,6 +146,27 @@ function Screens:BuildStart(layer)
 	end)
 	self.optionsButton = options
 
+	-- Orc runs, beside Options once this character has unlocked them (see
+	-- Data/OrcRun.lua): click to switch them on or off.
+	local orcButton = UI.Button(start, "", nil, 190, 26)
+	orcButton.text:SetFont(BUTTON_FONT, 12, "")
+	orcButton:SetPoint("LEFT", options, "RIGHT", 10, 0)
+	orcButton:SetScript("OnClick", function()
+		ns.SetOrcRuns(not ns.OrcRun.IsOn(ns.OrcRunSaved()))
+		ns.PlaySound("click")
+	end)
+	orcButton:SetScript("OnEnter", function(widget)
+		GameTooltip:SetOwner(widget, "ANCHOR_BOTTOM")
+		GameTooltip:SetText("Orc runs")
+		GameTooltip:AddLine("Now and then you run as an orc, dodging Tauren Schmoovers. Click to switch them on or off; set how often in Options.", 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	orcButton:SetScript("OnLeave", function()
+		GameTooltip:Hide()
+	end)
+	orcButton:Hide()
+	self.orcButton = orcButton
+
 	-- Controls and power-ups on the right.
 	local controls = UI.Dialog(start)
 	controls:SetPoint("TOPLEFT", start, "TOP", 12, -120)
@@ -222,6 +243,12 @@ function Screens:ShowStart(best, guildBest)
 		tinsert(parts, "Guild best: " .. UI.FormatNumber(guildBest.score))
 	end
 	self.startInfo:SetText(table.concat(parts, "  -  "))
+	local saved = ns.OrcRunSaved()
+	local unlocked = ns.OrcRun.Unlocked(saved)
+	self.orcButton:SetShown(unlocked)
+	if unlocked then
+		self.orcButton.text:SetText(ns.OrcRun.IsOn(saved) and ("Orc runs: On (1 in %d)"):format(ns.OrcRun.Every(saved)) or "Orc runs: Off")
+	end
 	local duck = ns.Tuning.duckEnabled
 	local row = self.controlRows[3]
 	row[1]:SetShown(duck)

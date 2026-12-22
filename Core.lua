@@ -13,6 +13,9 @@ local DEFAULTS = {
 	guild = {},
 	-- Characters whose first-name-only runs were moved to their full name.
 	fullNames = {},
+	-- Characters who have unlocked orc runs, by full name (see
+	-- Data/OrcRun.lua): { unlocked, on, every }.
+	orcRuns = {},
 	settings = {
 		sound = true,
 		duck = true,
@@ -237,6 +240,39 @@ end
 -- The resume countdown applies straight away.
 function ns.SetCountdown(enabled)
 	ns.db.settings.countdown = enabled and true or false
+end
+
+-- A character's orc-run record (see Data/OrcRun.lua), or nil. With `create`,
+-- one is made if there isn't one yet.
+function ns.OrcRunSaved(create)
+	local fullName = ns.PlayerName()
+	if not (ns.db and fullName and fullName ~= "" and fullName ~= UNKNOWNOBJECT) then
+		return nil
+	end
+	local saved = ns.db.orcRuns[fullName]
+	if not saved and create then
+		saved = {}
+		ns.db.orcRuns[fullName] = saved
+	end
+	return saved
+end
+
+-- Switching orc runs on or off, and how often, once unlocked. They apply
+-- from the next run.
+function ns.SetOrcRuns(enabled)
+	local saved = ns.OrcRunSaved()
+	if ns.OrcRun.Unlocked(saved) then
+		saved.on = enabled and true or false
+		ns.Controller:RefreshStart()
+	end
+end
+
+function ns.StepOrcRunEvery(step)
+	local saved = ns.OrcRunSaved()
+	if ns.OrcRun.Unlocked(saved) then
+		saved.every = ns.OrcRun.StepEvery(saved, step)
+		ns.Controller:RefreshStart()
+	end
 end
 
 -- Hazard markers apply straight away too.
